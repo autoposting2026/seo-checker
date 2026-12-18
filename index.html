@@ -467,7 +467,7 @@
     .bot-role { font-size: 0.76rem; color: var(--muted); }
     .bot-rule { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: #CBD5E1; padding-top: 6px; border-top: 1px solid var(--border); }
 
-    /* Upgraded Funnel Card (Preserves Legacy Promo Image & Links + VibeVault SaaS) */
+    /* Funnel Card */
     .funnel-card {
       background:
         radial-gradient(620px 300px at 94% 0%, rgba(45, 212, 191, 0.16), transparent 62%),
@@ -639,13 +639,13 @@
           <details class="settings-box">
             <summary>
               <span>⚙ Advanced API &amp; Proxy Settings</span>
-              <span class="hint">Stored locally in your browser only · Optional PageSpeed API key</span>
+              <span class="hint">Built-in PageSpeed key active · Optional local overrides</span>
             </summary>
             <div class="settings-body">
               <div class="field-grid-3">
                 <div class="field">
-                  <label for="psi-key">Google PageSpeed API Key <span style="color:var(--dim);">(optional)</span></label>
-                  <input id="psi-key" type="password" class="input" placeholder="AIza... (recommended to avoid 429)" />
+                  <label for="psi-key">Override PageSpeed API Key <span style="color:var(--dim);">(optional)</span></label>
+                  <input id="psi-key" type="password" class="input" placeholder="Optional: use your own key" />
                 </div>
                 <div class="field">
                   <label for="psi-strategy">Lighthouse Strategy</label>
@@ -660,11 +660,11 @@
                 </div>
               </div>
               <p class="micro-note">
-                Keyless calls to <a href="https://developers.google.com/speed/docs/insights/rest" target="_blank" rel="noopener noreferrer">Google PageSpeed Insights API v5</a> share an anonymous quota and frequently return HTTP <code>429</code>. Add an HTTP-referrer-restricted key (restricted to PageSpeed Insights API only) for reliable scans. Default HTML fetching tries best-effort <a href="https://github.com/gnuns/allorigins" target="_blank" rel="noopener noreferrer">AllOrigins</a>; if blocked by a site firewall or proxy timeout, switch to <strong>Paste HTML Source</strong> for a full local DOM audit.
+                This tool uses VibeVault's default <a href="https://developers.google.com/speed/docs/insights/rest" target="_blank" rel="noopener noreferrer">Google PageSpeed Insights API v5</a> key automatically. You can optionally enter your own key here (stored only in your browser) if needed. Default HTML fetching tries best-effort <a href="https://github.com/gnuns/allorigins" target="_blank" rel="noopener noreferrer">AllOrigins</a>; if blocked by a site firewall or proxy timeout, switch to <strong>Paste HTML Source</strong> for a full local DOM audit.
               </p>
               <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" id="save-settings-btn" class="btn btn-primary btn-sm">Save Browser Settings</button>
-                <button type="button" id="clear-settings-btn" class="btn btn-ghost btn-sm">Clear Saved Keys</button>
+                <button type="button" id="clear-settings-btn" class="btn btn-ghost btn-sm">Clear Saved Overrides</button>
                 <span id="settings-msg" style="font-size:0.78rem;color:var(--mint);align-self:center;"></span>
               </div>
             </div>
@@ -774,7 +774,7 @@
         </div>
       </div>
 
-      <!-- Lighthouse & Core Web Vitals (always visible on live URL scans even if HTML proxy is blocked) -->
+      <!-- Lighthouse & Core Web Vitals -->
       <div id="psi-section" class="card" style="margin-bottom:18px;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;">
           <h3 style="font-size:1.05rem;">Google Lighthouse &amp; Core Web Vitals (p75 Thresholds)</h3>
@@ -783,7 +783,7 @@
         <div id="psi-content"></div>
       </div>
 
-      <!-- DOM / On-Page Results Wrapper (hidden cleanly when HTML fetch fails) -->
+      <!-- DOM / On-Page Results Wrapper -->
       <div id="dom-report-wrap">
         <div class="overview-grid">
           <div class="card score-hero">
@@ -953,12 +953,12 @@
     (function () {
       "use strict";
 
-      /* ===== OPTIONAL DEFAULT PSI KEY =====
-         Leave blank to rely on the browser-local Advanced Settings drawer,
-         or paste an HTTP-referrer-restricted PageSpeed Insights API key
-         (restricted to https://vibevaultco.com/* and PageSpeed Insights API only). */
-      const DEFAULT_PSI_KEY = "";
-      /* ==================================== */
+      /* ===== DEFAULT PSI KEY =====
+         Restrict this key in Google Cloud Console to:
+         - Application restrictions: Websites -> https://vibevaultco.com/*
+         - API restrictions: PageSpeed Insights API only */
+      const DEFAULT_PSI_KEY = "AIzaSyA82obKYYateL65Mqn7coX3YKRjL8xgo_4";
+      /* =========================== */
 
       const $ = (id) => document.getElementById(id);
       const STORE_KEY = "vv_seo_checker_cfg_v1";
@@ -1857,7 +1857,7 @@
         }
       }
 
-      /* ---------- Render PSI Results (including Lighthouse SEO Audits) ---------- */
+      /* ---------- Render PSI Results ---------- */
       function renderPsiPlaceholder(msg, cls) {
         $("psi-status-badge").className = "badge " + (cls || "b-info");
         $("psi-status-badge").textContent = msg;
@@ -1894,9 +1894,9 @@
         const fieldLabel = fieldUrl ? "CrUX Field (URL p75)" : (fieldOrigin ? "CrUX Field (Origin p75)" : "Lighthouse Lab");
         const audits = lhr.audits || {};
 
-        const getCwv = (metricKey, auditId, isCls, goodMax, poorMin) => {
+        const getCwv = (metricKey, auditId, isCls, goodMax, needsMax) => {
           const hasField = Boolean(field && field[metricKey] && typeof field[metricKey].percentile === "number");
-          let val = hasField ? field[metricKey].percentile : (audits[auditId] && typeof audits[auditId].numericValue === "number" ? audits[auditId].numericValue : null);
+          const val = hasField ? field[metricKey].percentile : (audits[auditId] && typeof audits[auditId].numericValue === "number" ? audits[auditId].numericValue : null);
           const src = hasField ? fieldLabel : "Lighthouse Lab";
           if (val == null) return { txt: "N/A", badge: '<span class="badge b-info">No Data</span>', src: "Run in CrUX/PSI" };
 
@@ -1910,7 +1910,7 @@
           } else {
             txt = Math.round(val) + " ms";
           }
-          const status = normalized <= goodMax ? ["b-pass", "Good"] : (normalized < poorMin ? ["b-warn", "Needs Work"] : ["b-fail", "Poor"]);
+          const status = normalized <= goodMax ? ["b-pass", "Good"] : (normalized <= needsMax ? ["b-warn", "Needs Work"] : ["b-fail", "Poor"]);
           return { txt, badge: '<span class="badge ' + status[0] + '">' + status[1] + '</span>', src };
         };
 
@@ -1924,7 +1924,6 @@
           '<div class="cwv-card"><div class="cwv-head"><span>CLS (≤ 0.1)</span>' + cls.badge + '</div><div class="cwv-val">' + esc(cls.txt) + '</div><div class="cwv-src">' + esc(cls.src) + '</div></div>' +
           '</div>';
 
-        // Failing Lighthouse SEO audits (captures audits even without a details object!)
         const seoRefs = Array.isArray(lhr.categories.seo?.auditRefs) ? lhr.categories.seo.auditRefs.map((r) => r.id) : [];
         const failedSeoAudits = [];
         seoRefs.forEach((id) => {
@@ -1939,7 +1938,6 @@
             failedSeoAudits.map((a) => '<li class="lh-audit-item"><strong>⚠ ' + esc(a.title) + '</strong>' + renderSafeAuditDesc(a.description) + '</li>').join("") + '</ul></div>'
           : '<div class="notice notice-ok" style="margin-top:14px;">All automated Lighthouse SEO checks passed.</div>';
 
-        // Top speed opportunities (Lighthouse 13 safe)
         const opps = [];
         Object.values(audits).forEach((aud) => {
           try {
@@ -1958,7 +1956,7 @@
           : "";
 
         $("psi-content").innerHTML = scoresHtml + cwvHtml + seoFailsHtml + oppsHtml +
-          '<p class="micro-note">Tip: Verify field history in <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">pagespeed.web.dev</a> (Google also publishes CrUX data directly via the CrUX API).</p>';
+          '<p class="micro-note">Tip: Verify field history in <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">pagespeed.web.dev</a>.</p>';
       }
 
       /* ---------- Execute Live URL / Pasted Audit ---------- */
@@ -2026,9 +2024,9 @@
           const err = psiRes.reason || {};
           let note = "Could not load Lighthouse metrics: " + esc(err.message || "Unknown error");
           if (err.status === 429 || /Quota exceeded/i.test(err.message || "")) {
-            note = "<strong>HTTP 429 (Quota Exhausted):</strong> Google's PageSpeed quota limit was reached. Expand <em>Advanced API &amp; Proxy Settings</em> above to add a restricted API key, or run directly at <a href=\"https://pagespeed.web.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">pagespeed.web.dev</a>.";
+            note = "<strong>HTTP 429 (Quota Exhausted):</strong> The PageSpeed API quota limit was reached. Try again shortly, enter your own key in <em>Advanced API &amp; Proxy Settings</em>, or run directly at <a href=\"https://pagespeed.web.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">pagespeed.web.dev</a>.";
           } else if (err.status === 403) {
-            note = "<strong>HTTP 403 (API Key Restriction):</strong> Verify your Google Cloud API key permits PageSpeed Insights API and allows this site's HTTP referrer.";
+            note = "<strong>HTTP 403 (API Key Restriction):</strong> Verify your Google Cloud API key allows the PageSpeed Insights API and permits this site's HTTP referrer (<code>https://vibevaultco.com/*</code>).";
           } else if (/FAILED_DOCUMENT_REQUEST|NO_FCP/i.test(err.message || "")) {
             note = "<strong>Site Blocked Google's Test Browser:</strong> Firewall, bot challenge, or login wall prevented loading (" + esc(err.message) + ").";
           }
@@ -2107,12 +2105,20 @@
         copyText(lines.join("\n"), $("copy-prompt-btn"), "Fix Prompt Copied ✓");
       });
 
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
       $("export-json-btn").addEventListener("click", () => {
         if (!lastReport) return;
-        const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob); a.download = "seo-audit-report.json"; a.click();
-        URL.revokeObjectURL(a.href);
+        triggerDownload(new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" }), "seo-audit-report.json");
       });
 
       $("export-csv-btn").addEventListener("click", () => {
@@ -2120,10 +2126,7 @@
         const rows = [["Severity", "Category", "Check", "Observed", "Why", "Fix"]];
         lastReport.findings.forEach((f) => rows.push([f.sev, CAT_META[f.cat].label, f.title, f.observed, f.why, f.fix]));
         const csv = rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob); a.download = "seo-audit-findings.csv"; a.click();
-        URL.revokeObjectURL(a.href);
+        triggerDownload(new Blob([csv], { type: "text/csv;charset=utf-8;" }), "seo-audit-findings.csv");
       });
 
       $("prefill-gen-btn").addEventListener("click", () => {
